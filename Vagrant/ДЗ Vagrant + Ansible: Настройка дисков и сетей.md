@@ -28,6 +28,7 @@
 4. Скриншот с хостовой машины вывода команды netstat -tulpn | grep 8080 с запущенной ВМ
 
 Проверка результатов:
+
 Вывод команды df -h с запущенной ВМ :
 <img width="475" height="182" alt="image" src="https://github.com/user-attachments/assets/e6139ce1-a46c-4674-af7b-ba8f82ba935b" />
 
