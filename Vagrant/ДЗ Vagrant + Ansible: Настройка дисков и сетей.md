@@ -27,10 +27,13 @@
 3. Скриншот вывода команды df -h с запущенной ВМ
 4. Скриншот с хостовой машины вывода команды netstat -tulpn | grep 8080 с запущенной ВМ
 
+Проверка результатов:
+Скриншот вывода команды df -h с запущенной ВМ :
 <img width="475" height="182" alt="image" src="https://github.com/user-attachments/assets/e6139ce1-a46c-4674-af7b-ba8f82ba935b" />
 
-
+Скриншот с хостовой машины вывода команды netstat -tulpn | grep 8080 с запущенной ВМ:
 <img width="649" height="96" alt="image" src="https://github.com/user-attachments/assets/a1c7bdc3-a834-4fa4-96b6-2f202ce567bf" />
 
+Скриншот статуса nginx:
 <img width="953" height="125" alt="image" src="https://github.com/user-attachments/assets/9076a68d-e851-4a23-b44c-8ece5663d250" />
 
