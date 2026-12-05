@@ -29,6 +29,12 @@
 
 Проверка результатов: 
 
+Ссылка на Vagrantfile:
+https://github.com/faizovaga/Linux/blob/main/Vagrant/Vagrantfile
+
+Ссылка на playbook.yml:
+https://github.com/faizovaga/Linux/blob/main/Vagrant/playbook.yml
+
 Вывод команды df -h с запущенной ВМ :
 
 <img width="475" height="182" alt="image" src="https://github.com/user-attachments/assets/e6139ce1-a46c-4674-af7b-ba8f82ba935b" />
