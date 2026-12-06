@@ -179,7 +179,10 @@ update failed: SERVFAIL
 type=AVC msg=audit(1796203727.308:1703): avc:  denied  { create } for  pid=5125 comm="isc-worker0000" name="named.ddns.lab.view1.jnl" scontext=system_u:system_r:named_t:s0 tcontext=system_u:object_r:etc_t:s0 tclass=file permissive=0
 ```
 
-Фикс ошибки
+* Вариант решения проблемы:
+
+1. **Изменение контекста безопасности SELinux на каталоге `/etc/named` (назначение типа `named_zone_t`):**
+   Добавить правило в политику файловых контекстов через `semanage fcontext` и применить его командой `restorecon`.
 
 Добавление правила контекста для /etc/named и всех вложенных объектов:
 ```
@@ -207,6 +210,17 @@ drw-rwx---. root named unconfined_u:object_r:named_zone_t:s0 dynamic
 -rw-rw----. root named system_u:object_r:named_zone_t:s0 named.dns.lab.view1
 -rw-rw----. root named system_u:object_r:named_zone_t:s0 named.newdns.lab
 ```
+
+
+```
+[vagrant@client ~]$ nsupdate -k /etc/named.zonetransfer.key
+> server 192.168.50.10
+> zone ddns.lab
+> update add www.ddns.lab. 60 A 192.168.50.15
+> send
+> quit
+```
+
 # SELinux: проблема с удаленным обновлением зоны DNS
 
 ## 1. Воспроизведение проблемы и диагностика
