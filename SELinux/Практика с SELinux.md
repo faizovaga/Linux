@@ -156,7 +156,8 @@ LISTEN 0      511          0.0.0.0:8081      0.0.0.0:*    users:(("nginx",pid=33
 LISTEN 0      511             [::]:8081         [::]:*    users:(("nginx",pid=3398,fd=7),( nginx",pid=3397,fd=7),("nginx",pid=3396,fd=7))
 ```
 
-<img width="1810" height="829" alt="image" src="https://github.com/user-attachments/assets/59baf955-3865-4d12-9a9e-49f8845f473a" />
+<img width="1485" height="778" alt="image" src="https://github.com/user-attachments/assets/80d498d4-5dbc-4a48-8e84-6e8d12b97d14" />
+
 
 
 
