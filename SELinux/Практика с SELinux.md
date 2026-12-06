@@ -131,7 +131,7 @@ type=AVC msg=audit(1796128195.566:281): avc:  denied  { name_bind } for  pid=335
                 You can use audit2allow to generate a loadable module to allow this access.
 
 ```
-```
+
  Формируем модуль с правилами для SELinux из данных лога
 [root@localhost ~]# audit2allow -M httpd_add < /var/log/audit/audit.log
 ******************** IMPORTANT ***********************
@@ -149,6 +149,7 @@ Enforcing
 ```
 
 Проверка результатов:
+
 ```
 [root@localhost ~]# systemctl restart nginx
 [root@localhost ~]# ss -tlpn | grep nginx
