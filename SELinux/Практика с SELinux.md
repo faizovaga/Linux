@@ -33,11 +33,13 @@ See "systemctl status nginx.service" and "journalctl -xeu nginx.service" for det
 [root@localhost ~]# systemctl start nginx
 Job for nginx.service failed because the control process exited with error code.
 See "systemctl status nginx.service" and "journalctl -xeu nginx.service" for details.
-```
+
 [root@localhost ~]# cat /var/log/audit/audit.log
 type=AVC msg=audit(1796128040.336:277): avc:  denied  { name_bind } for  pid=3340 comm="nginx" src=8081 scontext=system_u:system_r:httpd_t:s0 [root@localhost ~]#
+```
 
 Запустить nginx на нестандартном порту 3-мя разными способами:
+
 ##### 1. Переключатели setsebool;
 ```
 [root@localhost ~]#   systemctl start nginx
@@ -104,14 +106,15 @@ pegasus_http_port_t            tcp      5988
 
 
 
-	3. Формирование и установка модуля SELinux.
-audit2allow
-
+##### 3. Формирование и установка модуля SELinux (audit2allow)
+```
 Включаем в SELinux режим permissive: setenforce 0:
 [root@localhost ~]# setenforce 0
 [root@localhost ~]# getenforce
 Permissive
+```
 Смотрим ошибки и рекомендации в audit.log:
+```
 [root@localhost ~]# audit2why < /var/log/audit/audit.log
 type=AVC msg=audit(1796128040.336:277): avc:  denied  { name_bind } for  pid=3340 comm="nginx" src=8081 scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:transproxy_port_t:s0 tclass=tcp_socket permissive=0
 
@@ -127,13 +130,13 @@ type=AVC msg=audit(1796128195.566:281): avc:  denied  { name_bind } for  pid=335
 
                 You can use audit2allow to generate a loadable module to allow this access.
 
-[root@localhost ~]#
-
+```
+```
  Формируем модуль с правилами для SELinux из данных лога
 [root@localhost ~]# audit2allow -M httpd_add < /var/log/audit/audit.log
 ******************** IMPORTANT ***********************
 To make this policy package active, execute:
-
+```
 semodule -i httpd_add.pp
 
 
@@ -143,10 +146,13 @@ httpd_add
 [root@localhost ~]# setenforce 1
 [root@localhost ~]# getenforce
 Enforcing
+```
 
 Проверка результатов:
+```
 [root@localhost ~]# systemctl restart nginx
 [root@localhost ~]# ss -tlpn | grep nginx
 LISTEN 0      511          0.0.0.0:8081      0.0.0.0:*    users:(("nginx",pid=3398,fd=6),( nginx",pid=3397,fd=6),("nginx",pid=3396,fd=6))
 LISTEN 0      511             [::]:8081         [::]:*    users:(("nginx",pid=3398,fd=7),( nginx",pid=3397,fd=7),("nginx",pid=3396,fd=7))
+```
 [root@localhost ~]#<img width="1822" height="2853" alt="image" src="https://github.com/user-attachments/assets/ae51b160-6384-4d65-8953-9af0847d0bd7" />
