@@ -155,5 +155,7 @@ Enforcing
 LISTEN 0      511          0.0.0.0:8081      0.0.0.0:*    users:(("nginx",pid=3398,fd=6),( nginx",pid=3397,fd=6),("nginx",pid=3396,fd=6))
 LISTEN 0      511             [::]:8081         [::]:*    users:(("nginx",pid=3398,fd=7),( nginx",pid=3397,fd=7),("nginx",pid=3396,fd=7))
 ```
-<img width="1822" height="2853" alt="image" src="https://github.com/user-attachments/assets/ae51b160-6384-4d65-8953-9af0847d0bd7" />
+<img width="1810" height="829" alt="image" src="https://github.com/user-attachments/assets/59baf955-3865-4d12-9a9e-49f8845f473a" />
+
+
 
