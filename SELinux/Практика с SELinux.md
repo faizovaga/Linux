@@ -133,12 +133,12 @@ type=AVC msg=audit(1796128195.566:281): avc:  denied  { name_bind } for  pid=335
 ```
 
  Формируем модуль с правилами для SELinux из данных лога
+ ```
 [root@localhost ~]# audit2allow -M httpd_add < /var/log/audit/audit.log
 ******************** IMPORTANT ***********************
 To make this policy package active, execute:
-```
-semodule -i httpd_add.pp
 
+semodule -i httpd_add.pp
 
 [root@localhost ~]# semodule -i httpd_add.pp
 [root@localhost ~]# semodule -l | grep httpd_add
