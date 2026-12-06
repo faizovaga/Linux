@@ -37,3 +37,116 @@ See "systemctl status nginx.service" and "journalctl -xeu nginx.service" for det
 [root@localhost ~]# cat /var/log/audit/audit.log
 type=AVC msg=audit(1796128040.336:277): avc:  denied  { name_bind } for  pid=3340 comm="nginx" src=8081 scontext=system_u:system_r:httpd_t:s0 [root@localhost ~]#
 
+Запустить nginx на нестандартном порту 3-мя разными способами:
+##### 1. Переключатели setsebool;
+```
+[root@localhost ~]#   systemctl start nginx
+Job for nginx.service failed because the control process exited with error code.
+See "systemctl status nginx.service" and "journalctl -xeu nginx.service" for details.
+```
+```
+Включаем перключатель  setsebool:
+[root@localhost ~]# setsebool -P nis_enabled on
+[root@localhost ~]# getsebool nis_enabled
+nis_enabled --> on
+```
+```
+Перекидываем на не занятый порт 8085  и пробуем запустить nginx:
+[root@localhost ~]# systemctl start nginx
+Job for nginx.service failed because the control process exited with error code.
+See "systemctl status nginx.service" and "journalctl -xeu nginx.service" for details.
+```
+```
+[root@localhost ~]# semanage port -l | grep 8085
+[root@localhost ~]# sed -i 's/8082/8085/g' /etc/nginx/nginx.conf
+[root@localhost ~]# systemctl start nginx
+[root@localhost ~]# systemctl status nginx --no-pager
+```
+```
+Проверка результатов:
+root@localhost ~]# ss -tlpn | grep 8085
+LISTEN 0      511          0.0.0.0:8085      0.0.0.0:*    users:(("nginx",pid=3493,fd=6),("nginx",pid=3492,fd=6),("nginx",pid=3491,fd=6))
+LISTEN 0      511             [::]:8085         [::]:*    users:(("nginx",pid=3493,fd=7),("nginx",pid=3492,fd=7),("nginx",pid=3491,fd=7))
+```
+
+##### 2. Добавление нестандартного порта в имеющийся тип;
+```
+[root@localhost ~]# systemctl start nginx
+Job for nginx.service failed because the control process exited with error code.
+See "systemctl status nginx.service" and "journalctl -xeu nginx.service" for details.
+```
+```
+[root@localhost ~]# semanage port -l | grep http_port_t
+http_port_t                    tcp      80, 81, 443, 488, 8008, 8009, 8443, 9000
+http_port_t                    udp      80, 443
+pegasus_http_port_t            tcp      5988
+```
+```
+[root@localhost ~]# semanage port -a -t http_port_t -p tcp 8085
+
+[root@localhost ~]# semanage port -l | grep http_port_t
+http_port_t                    tcp      8085, 80, 81, 443, 488, 8008, 8009, 8443, 9000
+http_port_t                    udp      80, 443
+pegasus_http_port_t            tcp      5988
+```
+```
+[root@localhost ~]# systemctl start nginx
+[root@localhost ~]# systemctl status nginx
+● nginx.service - The nginx HTTP and reverse proxy server
+     Loaded: loaded (/usr/lib/systemd/system/nginx.service; disabled; preset: disabled)
+     Active: active (running) since Tue 2026-12-01 08:14:15 EST; 12s ago
+ Invocation: 8cd69ff744484f77a24b935df7b7b4ec
+    Process: 3553 ExecStartPre=/usr/bin/rm -f /run/nginx.pid (code=exited, status=0/SUCCES>
+    Process: 3555 ExecStartPre=/usr/sbin/nginx -t (code=exited, status=0/SUCCESS)
+    Process: 3556 ExecStart=/usr/sbin/nginx (code=exited, status=0/SUCCESS)
+   Main PID: 3558 (nginx)
+```
+
+
+
+	3. Формирование и установка модуля SELinux.
+audit2allow
+
+Включаем в SELinux режим permissive: setenforce 0:
+[root@localhost ~]# setenforce 0
+[root@localhost ~]# getenforce
+Permissive
+Смотрим ошибки и рекомендации в audit.log:
+[root@localhost ~]# audit2why < /var/log/audit/audit.log
+type=AVC msg=audit(1796128040.336:277): avc:  denied  { name_bind } for  pid=3340 comm="nginx" src=8081 scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:transproxy_port_t:s0 tclass=tcp_socket permissive=0
+
+        Was caused by:
+                Missing type enforcement (TE) allow rule.
+
+                You can use audit2allow to generate a loadable module to allow this access.
+
+type=AVC msg=audit(1796128195.566:281): avc:  denied  { name_bind } for  pid=3354 comm="nginx" src=8081 scontext=system_u:system_r:httpd_t:s0 tcontext=system_u:object_r:transproxy_port_t:s0 tclass=tcp_socket permissive=1
+
+        Was caused by:
+                Missing type enforcement (TE) allow rule.
+
+                You can use audit2allow to generate a loadable module to allow this access.
+
+[root@localhost ~]#
+
+ Формируем модуль с правилами для SELinux из данных лога
+[root@localhost ~]# audit2allow -M httpd_add < /var/log/audit/audit.log
+******************** IMPORTANT ***********************
+To make this policy package active, execute:
+
+semodule -i httpd_add.pp
+
+
+[root@localhost ~]# semodule -i httpd_add.pp
+[root@localhost ~]# semodule -l | grep httpd_add
+httpd_add
+[root@localhost ~]# setenforce 1
+[root@localhost ~]# getenforce
+Enforcing
+
+Проверка результатов:
+[root@localhost ~]# systemctl restart nginx
+[root@localhost ~]# ss -tlpn | grep nginx
+LISTEN 0      511          0.0.0.0:8081      0.0.0.0:*    users:(("nginx",pid=3398,fd=6),( nginx",pid=3397,fd=6),("nginx",pid=3396,fd=6))
+LISTEN 0      511             [::]:8081         [::]:*    users:(("nginx",pid=3398,fd=7),( nginx",pid=3397,fd=7),("nginx",pid=3396,fd=7))
+[root@localhost ~]#<img width="1822" height="2853" alt="image" src="https://github.com/user-attachments/assets/ae51b160-6384-4d65-8953-9af0847d0bd7" />
