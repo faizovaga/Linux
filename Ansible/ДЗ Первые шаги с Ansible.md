@@ -1,21 +1,23 @@
-Подготовить стенд на Vagrant как минимум с одним сервером. На этом сервере, используя Ansible, необходимо развернуть nginx со следующими условиями:
+#### ДЗ Первые шаги с Ansible
+* Подготовить стенд на Vagrant как минимум с одним сервером. На этом сервере, используя Ansible, необходимо развернуть nginx со следующими условиями:
 
-необходимо использовать модуль yum/apt;
-конфигурационные файлы должны быть взяты из шаблона jinja2 с переменными;
-после установки nginx должен быть в режиме enabled в systemd;
-должен быть использован notify для старта nginx после установки;
-сайт должен слушать на нестандартном порту — 8080, для этого использовать переменные в Ansible.
+* необходимо использовать модуль yum/apt;
+* конфигурационные файлы должны быть взяты из шаблона jinja2 с переменными;
+* после установки nginx должен быть в режиме enabled в systemd;
+* должен быть использован notify для старта nginx после установки;
+* сайт должен слушать на нестандартном порту — 8080, для этого использовать переменные в Ansible.
 
-Для подготовки стенда сначала разворачиваем ВМ с помощью Vargant, ссылка на файл: 
-
-Далее подключаемся по ssh и начинfем настройку nginx.
+Для подготовки стенда сначала разворачиваем ВМ с помощью Vagrant.
+Далее подключаемся по ssh и начинfем настройку nginx
 
 Создаем inventory файл /vagrant/staging/hosts  и в носим следующие параметры подключения :
+```
 vagrant@nginx:/vagrant/staging$ cat hosts
 [web]
 nginx ansible_host=127.0.0.1 ansible_port=2222 ansible_user=vagrant ansible_private_key_file=~/.ssh/vagrant_key
-
+```
 Проверка со стороны  Ansible доступности хоста по шаблону nginx:
+```
 vagrant@nginx:/vagrant$ ansible nginx -i staging/hosts -m ping
 nginx | SUCCESS => {
     "ansible_facts": {
@@ -24,8 +26,9 @@ nginx | SUCCESS => {
     "changed": false,
     "ping": "pong"
 }
-
+```
 Создаем и заполняем файл конфигурации ansible.cfg:
+```
 vagrant@nginx:/vagrant$ touch ansible.cfg
 vagrant@nginx:/vagrant$ nano ansible.cfg
 vagrant@nginx:/vagrant$ cat ansible.cfg
@@ -34,8 +37,10 @@ inventory = staging/hosts
 remote_user = vagrant
 host_key_checking = False
 retry_files_enabled = False
+```
 
 Проверка со стороны  Ansible доступности хоста - без указания inventory файла:
+```
 vagrant@nginx:/vagrant$ ansible nginx -m ping
 nginx | SUCCESS => {
     "ansible_facts": {
@@ -44,8 +49,9 @@ nginx | SUCCESS => {
     "changed": false,
     "ping": "pong"
 }
-
+```
 Далее переходим к созданию и заполнению Playbook nginx.yml:
+```
 vagrant@nginx:/vagrant$ cat nginx.yml
 ---
 - name: NGINX | Install and configure NGINX
@@ -61,8 +67,9 @@ vagrant@nginx:/vagrant$ cat nginx.yml
       apt:
         name: nginx
         state: latest
-
+```
 Пробуем запустить 
+```
 vagrant@nginx:/vagrant$ ansible-playbook nginx.yml
 
 PLAY [NGINX | Install and configure NGINX] *****************************************************************************
@@ -78,10 +85,10 @@ changed: [nginx]
 
 PLAY RECAP *************************************************************************************************************
 nginx                      : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
-
+```
 
 Запуск Playbook выполнен успешно, далее переходим к внесению настроек, согласно заданиям ДЗ:
-
+```
 vagrant@nginx:/vagrant$ mkdir -p /vagrant/templates
 vagrant@nginx:/vagrant$
 vagrant@nginx:/vagrant$ cat << 'EOF' > /vagrant/templates/nginx.conf.j2
@@ -100,7 +107,7 @@ vagrant@nginx:/vagrant$ cat << 'EOF' > /vagrant/templates/nginx.conf.j2
 >   }
 > }
 > EOF
-
+```
 
 vagrant@nginx:/vagrant$ cat /vagrant/templates/nginx.conf.j2
 events {
@@ -117,9 +124,9 @@ http {
     }
   }
 }
-
+```
 Итоговый  Playbook :
-
+```
 vagrant@nginx:/vagrant$ cat nginx.yml
 ---
 - name: NGINX | Install and configure NGINX
@@ -156,7 +163,7 @@ vagrant@nginx:/vagrant$ cat nginx.yml
       tags:
         - nginx-configuration
 
- # ДЗ:должен быть использован notify для старта nginx после установки;
+# ДЗ:должен быть использован notify для старта nginx после установки;
   handlers:
     - name: restart nginx
       systemd:
@@ -167,9 +174,10 @@ vagrant@nginx:/vagrant$ cat nginx.yml
       systemd:
         name: nginx
         state: reloaded
-
+```
 Запускаем:
 
+```
 vagrant@nginx:/vagrant$ ansible-playbook nginx.yml
 
 PLAY [NGINX | Install and configure NGINX] *****************************************************************************
@@ -191,9 +199,10 @@ changed: [nginx]
 
 PLAY RECAP *************************************************************************************************************
 nginx                      : ok=5    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
-
+```
 
 Проверка результатов:
+```
 vagrant@nginx:/vagrant$ curl http://192.168.11.150:8080
 <!DOCTYPE html>
 <html>
@@ -220,3 +229,4 @@ Commercial support is available at
 <p><em>Thank you for using nginx.</em></p>
 </body>
 </html>
+```
