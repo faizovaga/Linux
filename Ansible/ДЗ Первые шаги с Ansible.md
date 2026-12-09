@@ -109,7 +109,7 @@ vagrant@nginx:/vagrant$ cat << 'EOF' > /vagrant/templates/nginx.conf.j2
 >   }
 > }
 > EOF
-```
+
 
 vagrant@nginx:/vagrant$ cat /vagrant/templates/nginx.conf.j2
 events {
@@ -134,7 +134,7 @@ vagrant@nginx:/vagrant$ cat nginx.yml
 - name: NGINX | Install and configure NGINX
   hosts: nginx
   become: true
-# ДЗ:сайт должен слушать на нестандартном порту — 8080, для этого использовать переменные в Ansible.
+ ДЗ:сайт должен слушать на нестандартном порту — 8080, для этого использовать переменные в Ansible.
   vars:
     nginx_listen_port: 8080 
 
@@ -144,7 +144,7 @@ vagrant@nginx:/vagrant$ cat nginx.yml
       apt:
         update_cache: yes
 
-# ДЗ: необходимо использовать модуль yum/apt;
+ ДЗ: необходимо использовать модуль yum/apt;
     - name: NGINX | Install NGINX
       apt:
         name: nginx
@@ -154,18 +154,18 @@ vagrant@nginx:/vagrant$ cat nginx.yml
       tags:
         - nginx-package
 
-# ДЗ:конфигурационные файлы должны быть взяты из шаблона jinja2 с переменными;
+ ДЗ:конфигурационные файлы должны быть взяты из шаблона jinja2 с переменными;
     - name: NGINX | Create NGINX config file from template
       template:
         src: templates/nginx.conf.j2
         dest: /etc/nginx/nginx.conf
- # ДЗ:должен быть использован notify для старта nginx после установки;
+  ДЗ:должен быть использован notify для старта nginx после установки;
       notify:
         - reload nginx
       tags:
         - nginx-configuration
 
-# ДЗ:должен быть использован notify для старта nginx после установки;
+ ДЗ:должен быть использован notify для старта nginx после установки;
   handlers:
     - name: restart nginx
       systemd:
