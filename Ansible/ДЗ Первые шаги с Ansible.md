@@ -41,7 +41,7 @@ host_key_checking = False
 retry_files_enabled = False
 ```
 
-Проверка со стороны  Ansible доступности хоста - без указания inventory файла:
+Проверка Ansible доступности хоста - без указания inventory файла:
 ```
 vagrant@nginx:/vagrant$ ansible nginx -m ping
 nginx | SUCCESS => {
