@@ -180,9 +180,8 @@ type=AVC msg=audit(1796203727.308:1703): avc:  denied  { create } for  pid=5125 
 ```
 
 * Вариант решения проблемы:
-
-**Изменение контекста безопасности SELinux на каталоге `/etc/named` (назначение типа `named_zone_t`):**
-   Добавить правило в политику файловых контекстов через `semanage fcontext` и применить его командой `restorecon`.
+Изменение контекста безопасности SELinux на каталоге `/etc/named` (назначение типа `named_zone_t`):
+Добавить правило в политику файловых контекстов через `semanage fcontext` и применить его командой `restorecon`.
 
 Добавление правила контекста для /etc/named и всех вложенных объектов:
 ```
@@ -210,8 +209,7 @@ drw-rwx---. root named unconfined_u:object_r:named_zone_t:s0 dynamic
 -rw-rw----. root named system_u:object_r:named_zone_t:s0 named.dns.lab.view1
 -rw-rw----. root named system_u:object_r:named_zone_t:s0 named.newdns.lab
 ```
-
-
+Проверка результатов:
 ```
 [vagrant@client ~]$ nsupdate -k /etc/named.zonetransfer.key
 > server 192.168.50.10
@@ -220,131 +218,3 @@ drw-rwx---. root named unconfined_u:object_r:named_zone_t:s0 dynamic
 > send
 > quit
 ```
- SELinux: проблема с удаленным обновлением зоны DNS
-
-1.  Воспроизведение проблемы и диагностика
-
-При попытке удалённо (с рабочей станции `client` `192.168.50.15`) внести новую A-запись в зону `ddns.lab` на DNS-сервере `ns01` (`192.168.50.10`) с помощью утилиты `nsupdate` возникает ошибка `SERVFAIL`:
-
-```bash
-[vagrant@client ~]$ nsupdate -k /etc/named.zonetransfer.key
-> server 192.168.50.10
-> zone ddns.lab
-> update add www.ddns.lab. 60 A 192.168.50.15
-> send
-update failed: SERVFAIL
-> quit
-```
-
-Анализ логов SELinux на сервере `ns01`
-
-Проверка журнала аудита с помощью `audit2why < /var/log/audit/audit.log` выявила блокировку со стороны SELinux:
-
-```text
-type=AVC msg=audit(1796203727.308:1703): avc:  denied  { create } for  pid=5125 comm="isc-worker0000" name="named.ddns.lab.view1.jnl" scontext=system_u:system_r:named_t:s0 tcontext=system_u:object_r:etc_t:s0 tclass=file permissive=0
-
-        Was caused by:
-                Missing type enforcement (TE) allow rule.
-
-                You can use audit2allow to generate a loadable module to allow this access.
-```
-
-Проверка контекстов безопасности каталога с файлами зон (`ls -laZ /etc/named`):
-
-```text
-drw-rwx---. root named system_u:object_r:etc_t:s0       .
-drwxr-xr-x. root root  system_u:object_r:etc_t:s0       ..
-drw-rwx---. root named unconfined_u:object_r:etc_t:s0   dynamic
--rw-rw----. root named system_u:object_r:etc_t:s0       named.50.168.192.rev
--rw-rw----. root named system_u:object_r:etc_t:s0       named.dns.lab
--rw-rw----. root named system_u:object_r:etc_t:s0       named.dns.lab.view1
--rw-rw----. root named system_u:object_r:etc_t:s0       named.newdns.lab
-```
-
-Причина неработоспособности
-Для динамического обновления DNS-зоны служба `named` (работающая в домене `named_t`) должна создать файл журнала изменений `named.ddns.lab.view1.jnl` внутри каталога `/etc/named/dynamic`. Однако каталог `/etc/named` и вложенные в него файлы имеют тип контекста SELinux `etc_t`. Согласно политике SELinux, процесс `named_t` имеет права только на чтение объектов с типом `etc_t`, а создание и модификация файлов в таких каталогах запрещены (`avc: denied { create }`).
-
----
-
-2. Варианты решения проблемы
-
-1. **Изменение контекста безопасности SELinux на каталоге `/etc/named` (назначение типа `named_zone_t`):**
-   Добавить правило в политику файловых контекстов через `semanage fcontext` и применить его командой `restorecon`.
-2. **Генерация локального разрешающего модуля политики с помощью `audit2allow`:**
-   Создать и загрузить кастомный модуль SELinux, разрешающий домену `named_t` создавать и изменять файлы с типом `etc_t`.
-3. **Перенос файлов динамических зон в штатный каталог `/var/named`:**
-   Переместить файлы зон в `/var/named/dynamic` (который по умолчанию уже имеет контекст `named_zone_t`) и скорректировать пути в `/etc/named.conf`.
-4. **Отключение SELinux или перевод в режим `Permissive` (`setenforce 0`):**
-   Отключение принудительной блокировки нарушений политики.
-
----
-
-3. Выбор решения и обоснование
-
-Для реализации выбран **Вариант 1 — назначение контекста `named_zone_t` каталогу `/etc/named` и его содержимому**.
-
-**Обоснование выбора:**
-* **Безопасность (принцип наименьших привилегий):** В отличие от генерации правила через `audit2allow` (Вариант 2), которое дало бы процессу `named_t` право создавать и перезаписывать любые системные файлы с меткой `etc_t` во всём каталоге `/etc`, назначение `named_zone_t` открывает доступ на запись строго к каталогу зон DNS.
-* **Сохранение исходной конфигурации сервиса:** В отличие от переноса файлов в `/var/named` (Вариант 3), не требуется вносить изменения в проверенные конфигурационные файлы `named.conf`.
-* **Соблюдение требований безопасности и персистентность:** SELinux остаётся включённым в режиме `Enforcing` (в отличие от Варианта 4), а правило, добавленное через `semanage fcontext`, сохраняется после перезагрузки и выполнения `restorecon`.
-
----
-
-4. Реализация выбранного решения
-
-На сервере `ns01` выполнены следующие команды:
-
-```bash
-# Добавление правила контекста для /etc/named и всех вложенных объектов
-semanage fcontext -a -t named_zone_t "/etc/named(/.*)?"
-
-# Применение нового контекста к файловой системе
-restorecon -Rv /etc/named
-```
-
-Проверка обновлённых контекстов (`ls -laZ /etc/named`):
-```text
-drw-rwx---. root named system_u:object_r:named_zone_t:s0 .
-drwxr-xr-x. root root  system_u:object_r:etc_t:s0        ..
-drw-rwx---. root named unconfined_u:object_r:named_zone_t:s0 dynamic
--rw-rw----. root named system_u:object_r:named_zone_t:s0 named.50.168.192.rev
--rw-rw----. root named system_u:object_r:named_zone_t:s0 named.dns.lab
--rw-rw----. root named system_u:object_r:named_zone_t:s0 named.dns.lab.view1
--rw-rw----. root named system_u:object_r:named_zone_t:s0 named.newdns.lab
-```
-
----
-
-5. Проверка работоспособности
-
-1. На сервере `ns01` проверен режим работы SELinux (`getenforce` -> `Enforcing`).
-2. С клиентской машины `client` повторно выполнено динамическое добавление A-записи `www.ddns.lab` через `nsupdate` — команда `send` отработала без ошибок:
-
-```bash
-[vagrant@client ~]$ nsupdate -k /etc/named.zonetransfer.key
-> server 192.168.50.10
-> zone ddns.lab
-> update add www.ddns.lab. 60 A 192.168.50.15
-> send
-> quit
-```
-
-3. Выполнена проверка разрешения имени через `dig @192.168.50.10 www.ddns.lab`:
-
-```text
-;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 20017
-;; QUESTION SECTION:
-;www.ddns.lab.                  IN      A
-
-;; ANSWER SECTION:
-www.ddns.lab.           60      IN      A       192.168.50.15
-```
-
-Динамическое обновление DNS-зоны функционирует корректно при активном SELinux в режиме `Enforcing`.
-
-
-
-
-
-
-
